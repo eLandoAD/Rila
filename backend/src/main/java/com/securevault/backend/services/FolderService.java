@@ -4,6 +4,7 @@ import com.securevault.backend.entities.Folder;
 import com.securevault.backend.entities.StoredFile;
 import com.securevault.backend.entities.User;
 import com.securevault.backend.repositories.FolderRepository;
+import com.securevault.backend.repositories.SharedFileRepository;
 import com.securevault.backend.repositories.StoredFileRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ public class FolderService {
     private final FolderRepository folderRepository;
     private final StoredFileRepository storedFileRepository;
     private final FileStorageService fileStorageService;
+    private final SharedFileRepository sharedFileRepository;
 
     @Transactional
     public void deleteFolderRecursive(UUID id, String username) {
@@ -38,7 +40,8 @@ public class FolderService {
 
         // delete the whole subtree from the DB
         deleteSubtree(folder, folder.getUser());
-
+        // flush now, so a failed delete rolls back before any blob is gone
+        folderRepository.flush();
 
         // delete from disk
         filePaths.forEach(fileStorageService::deleteFile);
@@ -50,6 +53,8 @@ public class FolderService {
     // recursively deletes children first, then the parent
     private void deleteSubtree(Folder folder, User user) {
         List<StoredFile> files = storedFileRepository.findByUserAndFolder(user, folder);
+        // shares reference the files via FK, they go first
+        files.forEach(f -> sharedFileRepository.deleteAll(sharedFileRepository.findByFile(f)));
         storedFileRepository.deleteAll(files);
 
         folderRepository.findByUserAndParentFolder(user, folder)
