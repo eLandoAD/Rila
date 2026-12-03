@@ -199,10 +199,11 @@ public class FileController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Access denied: you are not the owner of this file");
             }
 
-            // delete the file from disk
-            fileStorageService.deleteFile(storedFile.getStoragePath());
-            // also remove from the database
+            // shares reference the file via FK, they go first
+            sharedFileRepository.deleteAll(sharedFileRepository.findByFile(storedFile));
             storedFileRepository.delete(storedFile);
+            // blob last: if the row cannot be removed, the file must stay downloadable
+            fileStorageService.deleteFile(storedFile.getStoragePath());
 
             return ResponseEntity.noContent().build();
         } catch (ResponseStatusException e) {

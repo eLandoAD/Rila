@@ -17,5 +17,7 @@ public interface SharedFileRepository extends JpaRepository<SharedFile, UUID> {
 
     List<SharedFile> findBySender(User sender);
 
+    List<SharedFile> findByFile(StoredFile file);
+
     Optional<SharedFile> findByFileAndReceiver(StoredFile file, User receiver);
 }
